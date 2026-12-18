@@ -54,7 +54,7 @@ class TruncatedGaussianLogEvaluator;
  *  Many operations on TruncatedGaussians are defined in -log space, as underflow/overflow
  *  problems will often occur in the non-log forms.
  *
- *  See @ref modelfitTruncatedGaussianMath for implementation notes
+ *  See @sphinxref{lsst.meas.modelfit-truncated-gaussian-math} for implementation notes
  */
 class TruncatedGaussian {
 public:

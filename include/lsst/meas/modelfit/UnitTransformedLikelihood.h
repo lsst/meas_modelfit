@@ -93,7 +93,7 @@ public:
  *
  *  This is the main concrete Likelihood class using when fitting sources, even in the case where
  *  the measurement UnitSystem is the same as that of the data; we always prefer to fit in
- *  a special UnitSystem (see @ref modelfitUnits), using this class to transform the model
+ *  a special UnitSystem (see @sphinxref{lsst.meas.modelfit-units}), using this class to transform the model
  *  realization when comparing to the data.  This makes forced photometry and modelfit measurements
  *  just as easy as single-frame measurements (aside from data access); one can simply initialize
  *  a UnitTransformedLikelihood with multiple exposures instead of a single exposure to fit

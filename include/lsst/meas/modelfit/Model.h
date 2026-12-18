@@ -48,7 +48,7 @@ typedef std::vector<std::shared_ptr<Model>> ModelVector;
  *  separate arrays.
  *
  *  Model parameters are split into three categories: nonlinear, amplitudes, and fixed.  These
- *  are described more fully in @ref modelfitParameters.
+ *  are described more fully in @sphinxref{lsst.meas.modelfit-parameters}.
  *
  *  A few private concrete subclasses of Model have been provided that will meet most needs;
  *  instances can be constructed via the make() and makeGaussian()

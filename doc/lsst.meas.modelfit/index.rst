@@ -6,6 +6,18 @@ lsst.meas.modelfit
 
 The ``lsst.meas.modelfit`` module provides algorithms for fitting PSF-convolved models of astronomical objects to data.
 
+.. _lsst.meas.modelfit-using:
+
+Using lsst.meas.modelfit
+========================
+
+.. toctree::
+   :maxdepth: 1
+
+   overview
+   cmodel
+   truncated-gaussian-math
+
 .. _lsst.meas.modelfit-contributing:
 
 Contributing

@@ -47,8 +47,8 @@ struct UnitSystem {
      *  @brief Construct a "standard" UnitSystem
      *
      *  This constructs a UnitSystem with a TAN Wcs centered on the given position, with flux units
-     *  set such that unit flux is the given magnitude.  See @ref modelfitUnits for an explanation
-     *  of why we frequently use this system.
+     *  set such that unit flux is the given magnitude.  See @sphinxref{lsst.meas.modelfit-units}
+     *  for an explanation of why we frequently use this system.
      */
     UnitSystem(geom::SpherePoint const& position,
                std::shared_ptr<const afw::image::PhotoCalib> photoCalib, double flux);
