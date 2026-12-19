@@ -117,7 +117,7 @@ public:
 
     /// @copydoc Prior::drawAmplitudes
     void drawAmplitudes(
-        Vector const & gradient, Matrix const & fisher,
+        Vector const & gradient, Matrix const & hessian,
         ndarray::Array<Scalar const,1,1> const & nonlinear,
         afw::math::Random & rng,
         ndarray::Array<Scalar,2,1> const & amplitudes,
