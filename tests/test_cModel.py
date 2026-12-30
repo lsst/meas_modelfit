@@ -183,6 +183,27 @@ class CModelTestCase(lsst.utils.tests.TestCase):
         self.assertTrue(result.flags[result.NO_FLUX])
         self.assertTrue(result.flags[result.FAILED])
 
+    def testForcedFluxErr(self):
+        """Test that the errors of forced fluxes agree with their scatter for
+        a galaxy with two profiles.
+        """
+        ellipse = lsst.afw.geom.ellipses.Quadrupole(16.0, 12.0, 3.0)
+        reference = self.makeGalaxyExposure(ellipse, 3000.0, 3000.0)
+
+        def makeNoisy(n):
+            for i in range(n):
+                exposure = reference.Factory(reference, True)
+                exposure.image.array[:, :] += numpy.random.randn(*exposure.image.array.shape)
+                yield exposure
+
+        results = self.measureForced(makeNoisy(400), reference)
+        self.assertFalse(any(result.flags[result.FAILED] for result in results))
+        self.assertTrue(all(0.0 < result.fracDev < 1.0 for result in results))
+        instFlux = numpy.array([result.instFlux for result in results])
+        instFluxErr = numpy.array([result.instFluxErr for result in results])
+        self.assertFloatsAlmostEqual(instFluxErr, instFluxErr.mean(), rtol=1E-3)
+        self.assertFloatsAlmostEqual(instFlux.std(), instFluxErr.mean(), rtol=0.1)
+
 
 class TestMemory(lsst.utils.tests.MemoryTestCase):
     pass

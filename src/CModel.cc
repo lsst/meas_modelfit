@@ -24,6 +24,8 @@
 #include <memory>
 #include <bitset>
 #include <filesystem>
+#include <limits>
+#include <vector>
 
 #include "ndarray/eigen.h"
 
@@ -888,6 +890,24 @@ public:
         return result;
     }
 
+    // Compute the standard deviation of the sum of the amplitudes of an unweighted linear fit from the
+    // variances of the pixels.  Amplitudes of exactly zero are taken as fixed; the result is NaN if there
+    // are no others.
+    static Scalar computeAmplitudeSumErr(
+        Matrix const & modelMatrix, Vector const & amplitudes, Eigen::ArrayXd const & variance
+    ) {
+        std::vector<int> free;
+        for (int i = 0; i < amplitudes.size(); ++i) {
+            if (amplitudes[i] != 0.0) free.push_back(i);
+        }
+        if (free.empty()) return std::numeric_limits<Scalar>::quiet_NaN();
+        Matrix const freeMatrix = modelMatrix(Eigen::all, free);
+        // The sum of the amplitudes is the product of these weights and the data.
+        Vector const weights = freeMatrix * (freeMatrix.adjoint() * freeMatrix).ldlt().solve(
+            Vector::Ones(free.size()));
+        return std::sqrt((weights.array().square() * variance).sum());
+    }
+
     // Do the final two-component linear fit.
     void fitLinear(
         CModelControl const & ctrl, CModelResult & result,
@@ -922,23 +942,27 @@ public:
         Vector amplitudes = tg.maximize();
         result.instFlux = expData.fitSysToMeasSys.flux * amplitudes.sum();
 
-        // To compute the error on the flux, we treat the best-fit composite profile as a continuous
-        // aperture and compute the uncertainty on that aperture flux.
-        // That means this is an underestimate of the true uncertainty, but it's the sort that kind of
-        // makes sense for colors - colors are measured in forced photometry, where the ellipses and
-        // positions aren't allowed to vary across bands, and hence we don't want uncertainties in
-        // those parameters included in the uncertainty on the flux.
-        // It also makes this uncertainty equivalent to the PSF flux uncertainty and the single-component
-        // exp or dev uncertainty when fitting point sources, which is convenient, even if it's not
-        // statistically correct.
-        // Doing a better job would involve taking into account that we have positivity constraints
-        // on the two components, which means the actual uncertainty is neither Gaussian nor symmetric,
-        // which is a lot harder to compute and a lot harder to use.
+        // The error of the flux is that of the sum of the amplitudes in the unweighted linear fit, for
+        // the variances of the pixels.  It includes the uncertainty of the ratio of the two amplitudes,
+        // because forced photometry fits this ratio again in each band.
+        // It does not include the uncertainties of the ellipses and positions.  These aren't allowed to
+        // vary across bands in forced photometry, and hence we don't want them in the errors of colors,
+        // but this means that the error is an underestimate for fluxes that are not forced.
+        // An amplitude that the positivity constraint holds at zero is not a free parameter.  With one
+        // free amplitude the error is that of the flux in a continuous aperture with this profile, so it is
+        // equivalent to the PSF flux uncertainty and the single-component exp or dev uncertainty when
+        // fitting point sources.
+        // Doing a better job would involve taking into account that the constraints make the actual
+        // uncertainty neither Gaussian nor symmetric, which is a lot harder to compute and a lot harder
+        // to use.
         ndarray::Array<Pixel,1,1> model = ndarray::allocate(likelihood.getDataDim());
         ndarray::asEigenMatrix(model) = ndarray::asEigenMatrix(modelMatrix) * amplitudes.cast<Pixel>();
         WeightSums sums(model, unweightedData, likelihood.getVariance());
         result.instFluxInner = sums.instFluxInner;
-        result.instFluxErr = std::sqrt(sums.fluxVar)*result.instFlux/result.instFluxInner;
+        result.instFluxErr = expData.fitSysToMeasSys.flux * computeAmplitudeSumErr(
+            ndarray::asEigenMatrix(modelMatrix).cast<Scalar>(), amplitudes,
+            ndarray::asEigenArray(likelihood.getVariance()).cast<Scalar>()
+        );
         // The inner flux is NaN if both amplitudes are zero, because the model has no norm then.
         if (!(std::abs(result.instFluxInner) > 0.0)) {
             result.flags[CModelResult::NO_FLUX] = true;
