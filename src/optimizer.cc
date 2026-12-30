@@ -591,13 +591,15 @@ void solveTrustRegion(
             return;
         }
     } else {
-        mu = -eigh.eigenvalues()[0] + 2.0*ROOT_EPS*eigh.eigenvalues()[d - 1];
+        // mu has to be a little larger than the most negative eigenvalue, relative to the scale of the matrix
+        mu = -eigh.eigenvalues()[0]
+             + 2.0*ROOT_EPS*std::max(eigh.eigenvalues()[d - 1], -eigh.eigenvalues()[0]);
         tmp = ((eigh.eigenvalues().array() + mu).inverse() * qtg.array()).matrix();
         int n = 0;
-        while (eigh.eigenvalues()[++n] < threshold);
+        while (++n < d && eigh.eigenvalues()[n] < threshold);
         LOGL_DEBUG(trace5Logger, "Starting with %d zero eigenvalue(s) (of %d)", n, d);
-        if ((qtg.head(n).array() < ROOT_EPS * ndarray::asEigenMatrix(g).lpNorm<Eigen::Infinity>()).all()) {
-            ndarray::asEigenMatrix(x) = -eigh.eigenvectors().rightCols(n) * tmp.tail(n);
+        if ((qtg.head(n).array().abs() < ROOT_EPS * ndarray::asEigenMatrix(g).lpNorm<Eigen::Infinity>()).all()) {
+            ndarray::asEigenMatrix(x) = -eigh.eigenvectors().rightCols(d - n) * tmp.tail(d - n);
             xsn = ndarray::asEigenMatrix(x).squaredNorm();
             if (xsn < r2min) {
                 // Nocedal and Wright's "Hard Case", which is actually

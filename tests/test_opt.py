@@ -73,6 +73,59 @@ class OptimizerTestCase(lsst.utils.tests.TestCase):
                 lsst.meas.modelfit.solveTrustRegion(x, f, g, r, tolerance)
                 self.assertLessEqual(numpy.linalg.norm(x), r * (1.0 + tolerance))
 
+    @staticmethod
+    def findMinimum(f, g, r):
+        """Find the minimum of g*x + x*f*x/2 for |x| <= r by bisection.
+
+        The minimum in the sphere is at -(f + mu)^-1 g with a positive
+        semidefinite matrix f + mu, and mu is zero unless |x| = r.
+        """
+        values, vectors = numpy.linalg.eigh(f)
+        q = numpy.dot(vectors.transpose(), g)
+        if values[0] > 0.0 and numpy.linalg.norm(q/values) <= r:
+            return -numpy.dot(vectors, q/values)
+        low = max(0.0, -values[0])
+        high = low + numpy.linalg.norm(g)/r
+        for _ in range(200):
+            mu = 0.5*(low + high)
+            if numpy.linalg.norm(q/(values + mu)) > r:
+                low = mu
+            else:
+                high = mu
+        return -numpy.dot(vectors, q/(values + high))
+
+    def testTrustRegionMinimum(self):
+        """Test that solveTrustRegion finds the minimum in the sphere for any
+        number of negative eigenvalues.
+        """
+        x = numpy.zeros(4)
+        for nNegative in range(5):
+            for i in range(200):
+                rotation = numpy.linalg.qr(numpy.random.randn(4, 4))[0]
+                values = numpy.exp(numpy.random.uniform(-2, 2, 4))
+                values[:nNegative] *= -1
+                f = numpy.linalg.multi_dot([rotation, numpy.diag(values), rotation.transpose()])
+                g = numpy.random.randn(4)
+                r = numpy.exp(numpy.random.uniform(-3, 1))
+                lsst.meas.modelfit.solveTrustRegion(x, f, g, r, 1E-8)
+                best = self.findMinimum(f, g, r)
+                self.assertLessEqual(numpy.linalg.norm(x), r*(1 + 1E-6))
+                found, expected = (numpy.dot(s, g) + 0.5*numpy.dot(s, numpy.dot(f, s)) for s in (x, best))
+                self.assertFloatsAlmostEqual(found, expected, rtol=1E-6,
+                                             msg=f"{nNegative} negative eigenvalues, problem {i}")
+
+    def testTrustRegionHardCase(self):
+        """Test solveTrustRegion with a gradient that has no component along
+        the eigenvector of the negative eigenvalue.
+        """
+        values = numpy.array([-1.0, 2.0, 3.0, 4.0])
+        g = numpy.array([0.0, 0.3, -0.4, 0.5])
+        r = 1.0
+        x = numpy.zeros(4)
+        lsst.meas.modelfit.solveTrustRegion(x, numpy.diag(values), g, r, 1E-8)
+        self.assertFloatsAlmostEqual(x[1:], -g[1:]/(values[1:] + 1.0), rtol=1E-6)
+        self.assertFloatsAlmostEqual(numpy.linalg.norm(x), r, rtol=1E-6)
+
 
 class TestMemory(lsst.utils.tests.MemoryTestCase):
     pass
