@@ -204,6 +204,7 @@ UnitTransformedLikelihood::UnitTransformedLikelihood(
             ctrl.usePixelWeights,
             ctrl.weightsMultiplier
         );
+        dataOffset = dataEnd;
     }
 }
 
