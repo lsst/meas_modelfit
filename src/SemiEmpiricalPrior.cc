@@ -402,7 +402,7 @@ void SemiEmpiricalPrior::evaluateDerivatives(
     nonlinearHessian(1,1) = eta2(1,1)*lnR0;
     nonlinearHessian(1,2) = eta1[1]*lnR1;
     nonlinearHessian(2,0) = eta1[0]*lnR1;
-    nonlinearHessian(2,1) = eta1[0]*lnR1;
+    nonlinearHessian(2,1) = eta1[1]*lnR1;
     nonlinearHessian(2,2) = eta0*lnR2;
 }
 

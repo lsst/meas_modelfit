@@ -92,6 +92,7 @@ class SemiEmpiricalPriorTestCase(lsst.utils.tests.TestCase):
             self.assertFloatsAlmostEqual(row["d2_eta2_eta2"], hess[1, 1])
             self.assertFloatsAlmostEqual(row["d2_eta2_lnR"], hess[1, 2])
             self.assertFloatsAlmostEqual(row["d2_lnR_lnR"], hess[2, 2])
+            self.assertFloatsEqual(hess[:3, :3], hess[:3, :3].transpose())
 
     def evaluatePrior(self, eta1, eta2, lnR):
         b = numpy.broadcast(eta1, eta2, lnR)
