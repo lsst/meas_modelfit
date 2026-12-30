@@ -132,12 +132,13 @@ bool PixelFitRegion::applyEllipse(
     } else {
         // We solve an quadratic equation to find the alpha that gives an ellipse with the same
         // area as the current one (but with ellipticity determined by the given
-        // deconvolved ellipse).
+        // deconvolved ellipse).  The solution is the factor for the second moments, that is alpha^2, and
+        // it is negative if the PSF ellipse alone has a larger area.
         Scalar a = deconvolved.getDeterminant();
         Scalar b = deconvolved.getIxx()*ePsfGrow.getIyy() + deconvolved.getIyy()*ePsfGrow.getIxx()
             - 2*deconvolved.getIxy()*ePsfGrow.getIxy();
         Scalar c = ePsfGrow.getDeterminant() - ellipse.getDeterminant();
-        alpha = (std::sqrt(b*b - 4.0*a*c) - b) / (2.0*a);
+        alpha = std::sqrt(std::max((std::sqrt(b*b - 4.0*a*c) - b) / (2.0*a), 0.0));
         if (alpha < _ctrl.nFitRadiiMin) {
             alpha = _ctrl.nFitRadiiMin;
             usedMinEllipse = true;
