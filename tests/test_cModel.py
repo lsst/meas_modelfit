@@ -146,6 +146,43 @@ class CModelTestCase(lsst.utils.tests.TestCase):
             self.assertFloatsAlmostEqual(psfFlux, cmodel.instFlux, rtol=0.1/fluxFactor**0.5)
             self.assertFloatsAlmostEqual(psfFluxErr, cmodel.instFluxErr, rtol=0.1/fluxFactor**0.5)
 
+    def makeGalaxyExposure(self, ellipse, expFlux, devFlux):
+        """Make an exposure without noise that holds a galaxy with two
+        profiles of the same shape, with a variance of 1.
+        """
+        psf = makeMultiShapeletCircularGaussian(self.psfSigma)
+        exposure = self.exposure.Factory(self.exposure, True)
+        image = lsst.afw.image.ImageD(exposure.getBBox())
+        for name, flux in (("lux", expFlux), ("luv", devFlux)):
+            basis = lsst.shapelet.RadialProfile.get(name).getBasis(8)
+            function = basis.makeFunction(lsst.afw.geom.ellipses.Ellipse(ellipse, self.xyPosition),
+                                          numpy.array([1.0]))
+            function.normalize(flux)
+            function.convolve(psf).evaluate().addToImage(image)
+        exposure.image.array[:, :] = image.array
+        exposure.variance.array[:, :] = 1.0
+        return exposure
+
+    def measureForced(self, exposures, reference):
+        """Measure forced fluxes with the shapes of a fit to a reference."""
+        algorithm = lsst.meas.modelfit.CModelAlgorithm(lsst.meas.modelfit.CModelControl())
+        psf = makeMultiShapeletCircularGaussian(self.psfSigma)
+        moments = lsst.afw.geom.ellipses.Quadrupole(20.0, 16.0, 3.0)
+        fit = algorithm.apply(reference, psf, self.xyPosition, moments)
+        self.assertFalse(fit.flags[fit.FAILED])
+        return [algorithm.applyForced(exposure, psf, self.xyPosition, fit, 1.0) for exposure in exposures]
+
+    def testForcedNoFlux(self):
+        """Test the flags of a forced measurement if both amplitudes are zero.
+        """
+        ellipse = lsst.afw.geom.ellipses.Quadrupole(16.0, 12.0, 3.0)
+        reference = self.makeGalaxyExposure(ellipse, 1000.0, 1000.0)
+        negative = self.makeGalaxyExposure(ellipse, -1000.0, -1000.0)
+        result, = self.measureForced([negative], reference)
+        self.assertEqual(result.instFlux, 0.0)
+        self.assertTrue(result.flags[result.NO_FLUX])
+        self.assertTrue(result.flags[result.FAILED])
+
 
 class TestMemory(lsst.utils.tests.MemoryTestCase):
     pass

@@ -939,7 +939,8 @@ public:
         WeightSums sums(model, unweightedData, likelihood.getVariance());
         result.instFluxInner = sums.instFluxInner;
         result.instFluxErr = std::sqrt(sums.fluxVar)*result.instFlux/result.instFluxInner;
-        if (result.instFluxInner == 0.0) {
+        // The inner flux is NaN if both amplitudes are zero, because the model has no norm then.
+        if (!(std::abs(result.instFluxInner) > 0.0)) {
             result.flags[CModelResult::NO_FLUX] = true;
             result.flags[CModelResult::FAILED] = true;
         } else {
