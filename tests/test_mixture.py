@@ -118,6 +118,20 @@ class MixtureTestCase(lsst.utils.tests.TestCase):
             self.assertFloatsAlmostEqual(x.var(), sigma * df / (df - 2), rtol=5E-2)
             self.assertLess(scipy.stats.normaltest(x)[1], 0.05)
 
+    def testClip(self):
+        """Test that clip removes the components with small weights only."""
+        weights = [0.3, 0.001, 0.5, 0.2]
+        mixture = lsst.meas.modelfit.Mixture(1, [
+            lsst.meas.modelfit.MixtureComponent(w, numpy.array([float(i)]), numpy.array([[i + 1.0]]))
+            for i, w in enumerate(weights)
+        ])
+        self.assertEqual(mixture.clip(0.01), 1)
+        self.assertEqual([c.getMu()[0] for c in mixture], [0.0, 2.0, 3.0])
+        self.assertFloatsAlmostEqual(numpy.array([c.getSigma()[0, 0] for c in mixture]),
+                                     numpy.array([1.0, 3.0, 4.0]), rtol=1E-14)
+        self.assertFloatsAlmostEqual(numpy.array([c.weight for c in mixture]), numpy.array([0.3, 0.5, 0.2]),
+                                     rtol=1E-14)
+
     def testPersistence(self):
         """Test table-based persistence of Mixtures"""
         filename = "testMixturePersistence.fits"

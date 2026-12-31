@@ -146,6 +146,64 @@ class CModelTestCase(lsst.utils.tests.TestCase):
             self.assertFloatsAlmostEqual(psfFlux, cmodel.instFlux, rtol=0.1/fluxFactor**0.5)
             self.assertFloatsAlmostEqual(psfFluxErr, cmodel.instFluxErr, rtol=0.1/fluxFactor**0.5)
 
+    def makeGalaxyExposure(self, ellipse, expFlux, devFlux):
+        """Make an exposure without noise that holds a galaxy with two
+        profiles of the same shape, with a variance of 1.
+        """
+        psf = makeMultiShapeletCircularGaussian(self.psfSigma)
+        exposure = self.exposure.Factory(self.exposure, True)
+        image = lsst.afw.image.ImageD(exposure.getBBox())
+        for name, flux in (("lux", expFlux), ("luv", devFlux)):
+            basis = lsst.shapelet.RadialProfile.get(name).getBasis(8)
+            function = basis.makeFunction(lsst.afw.geom.ellipses.Ellipse(ellipse, self.xyPosition),
+                                          numpy.array([1.0]))
+            function.normalize(flux)
+            function.convolve(psf).evaluate().addToImage(image)
+        exposure.image.array[:, :] = image.array
+        exposure.variance.array[:, :] = 1.0
+        return exposure
+
+    def measureForced(self, exposures, reference):
+        """Measure forced fluxes with the shapes of a fit to a reference."""
+        algorithm = lsst.meas.modelfit.CModelAlgorithm(lsst.meas.modelfit.CModelControl())
+        psf = makeMultiShapeletCircularGaussian(self.psfSigma)
+        moments = lsst.afw.geom.ellipses.Quadrupole(20.0, 16.0, 3.0)
+        fit = algorithm.apply(reference, psf, self.xyPosition, moments)
+        self.assertFalse(fit.flags[fit.FAILED])
+        return [algorithm.applyForced(exposure, psf, self.xyPosition, fit, 1.0) for exposure in exposures]
+
+    def testForcedNoFlux(self):
+        """Test the flags of a forced measurement if both amplitudes are zero.
+        """
+        ellipse = lsst.afw.geom.ellipses.Quadrupole(16.0, 12.0, 3.0)
+        reference = self.makeGalaxyExposure(ellipse, 1000.0, 1000.0)
+        negative = self.makeGalaxyExposure(ellipse, -1000.0, -1000.0)
+        result, = self.measureForced([negative], reference)
+        self.assertEqual(result.instFlux, 0.0)
+        self.assertTrue(result.flags[result.NO_FLUX])
+        self.assertTrue(result.flags[result.FAILED])
+
+    def testForcedFluxErr(self):
+        """Test that the errors of forced fluxes agree with their scatter for
+        a galaxy with two profiles.
+        """
+        ellipse = lsst.afw.geom.ellipses.Quadrupole(16.0, 12.0, 3.0)
+        reference = self.makeGalaxyExposure(ellipse, 3000.0, 3000.0)
+
+        def makeNoisy(n):
+            for i in range(n):
+                exposure = reference.Factory(reference, True)
+                exposure.image.array[:, :] += numpy.random.randn(*exposure.image.array.shape)
+                yield exposure
+
+        results = self.measureForced(makeNoisy(400), reference)
+        self.assertFalse(any(result.flags[result.FAILED] for result in results))
+        self.assertTrue(all(0.0 < result.fracDev < 1.0 for result in results))
+        instFlux = numpy.array([result.instFlux for result in results])
+        instFluxErr = numpy.array([result.instFluxErr for result in results])
+        self.assertFloatsAlmostEqual(instFluxErr, instFluxErr.mean(), rtol=1E-3)
+        self.assertFloatsAlmostEqual(instFlux.std(), instFluxErr.mean(), rtol=0.1)
+
 
 class TestMemory(lsst.utils.tests.MemoryTestCase):
     pass

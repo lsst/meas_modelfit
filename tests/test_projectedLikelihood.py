@@ -203,6 +203,26 @@ class UnitTransformedLikelihoodTestCase(lsst.utils.tests.TestCase):
                                      exposure1c.getMaskedImage().getImage().getArray(),
                                      rtol=1E-5, atol=1E-6, **ASSERT_CLOSE_KWDS)
 
+    def testMultipleEpochs(self):
+        """Test that the arrays for several epochs hold one epoch after the
+        other.
+        """
+        ctrl = lsst.meas.modelfit.UnitTransformedLikelihoodControl(True)
+        exposure1 = lsst.afw.image.ExposureF(self.bbox1)
+        exposure1.setWcs(self.sys1.wcs)
+        exposure1.setPhotoCalib(self.sys1.photoCalib)
+        addGaussian(exposure1, self.ellipse.transform(self.t01.geometric), self.flux * self.t01.flux,
+                    psf=self.psf1)
+        exposure1.variance.set(4.0)
+        epochs = [(self.footprint0, self.exposure0, self.psf0), (self.footprint1, exposure1, self.psf1)]
+        likelihood = lsst.meas.modelfit.UnitTransformedLikelihood(
+            self.model, self.fixed, self.sys0, self.position,
+            [lsst.meas.modelfit.EpochFootprint(*epoch) for epoch in epochs], ctrl
+        )
+        images = [exposure.image.array.ravel() for _, exposure, _ in epochs]
+        numpy.testing.assert_array_equal(likelihood.getUnweightedData(), numpy.concatenate(images))
+        self.checkLikelihood(likelihood, numpy.concatenate([images[0], images[1]/2.0]), rtol=1E-5, atol=1E-6)
+
     def testDirect(self):
         """Test likelihood evaluation when the fit system is the same as the data system.
         """

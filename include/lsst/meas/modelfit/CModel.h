@@ -151,7 +151,11 @@ struct CModelStageControl {
         weightsMultiplier(1.0),
         doRecordHistory(true),
         doRecordTime(true)
-    {}
+    {
+        // The SR1 term adds the curvature of the residuals to an approximation that contains it already,
+        // so the fits need more steps with it.
+        optimizer.noSR1Term = true;
+    }
 
     shapelet::RadialProfile const & getProfile() const {
         return shapelet::RadialProfile::get(profileName);

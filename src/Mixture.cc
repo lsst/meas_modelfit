@@ -100,6 +100,7 @@ MixtureComponent & MixtureComponent::operator=(MixtureComponent const & other) {
         "Cannot assign MixtureComponent with dim=%d to one with dim=%d"
     );
     if (&other != this) {
+        weight = other.weight;
         _sqrtDet = other._sqrtDet;
         _mu = other._mu;
         _sigmaLLT = other._sigmaLLT;
